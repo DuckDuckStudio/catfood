@@ -12,8 +12,8 @@ on:
 # 设置 GITHUB_TOKEN 的权限，以允许部署到 GitHub Page
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pages: write # zizmor: ignore[excessive-permissions]
+  id-token: write # zizmor: ignore[excessive-permissions]
 
 # 只允许一次并发部署，跳过正在进行的运行和最新排队的运行之间的排队运行。
 # 但是，不要取消正在进行的运行，因为我们希望允许这些生产部署完成。
@@ -22,14 +22,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # 单个部署任务，因为我们只是部署
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
+    name: 构建页面
     runs-on: ubuntu-latest
     steps:
-      - name: 签出
+      - name: 检出代码
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -39,13 +36,16 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: 安装 Python 依赖
-        shell: bash
-        run: |-
-          python -m pip install --upgrade pip
-          pip install "." --group "sphinx"
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          enable-cache: false
 
-      - name: 生成 html 页面
+      - name: 安装依赖
+        shell: bash
+        run: uv sync --group "sphinx"
+
+      - name: 生成页面
         shell: bash
         run: |-
           cd docs
@@ -60,6 +60,14 @@ jobs:
         with:
           path: "docs/build/html/"
 
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    needs: build
+    runs-on: ubuntu-latest
+    name: 部署页面
+    steps:
       - name: 部署到 GitHub Pages
         id: deployment
         uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0
