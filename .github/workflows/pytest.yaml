@@ -46,7 +46,7 @@ jobs:
           enable-cache: false
 
       - name: 安装依赖
-        run: uv sync --extra "test"
+        run: uv sync --group "test"
 
       - name: 运行 Pytest
         run: uv run pytest -vv
