@@ -1,10 +1,3 @@
-[build-system]
-requires = [
-    "setuptools>=77.0.0",
-    "wheel"
-]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "catfood"
 version = "2.3.1"
@@ -49,15 +42,13 @@ Homepage = "https://github.com/DuckDuckStudio/catfood"
 Repository = "https://github.com/DuckDuckStudio/catfood"
 Issues = "https://github.com/DuckDuckStudio/catfood/issues"
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = [
-    "catfood*"
-]
-exclude = [
-    "tests*",
-    "examples*"
-]
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "catfood"
+module-root = ""
 
 [tool.pytest.ini_options]
 testpaths = "tests"
@@ -92,8 +83,4 @@ lint = [
 test = [
     "pytest~=9.2.0",
     "pytest-cov~=7.1.0"
-]
-build_and_publish = [
-    "build~=1.6.1",
-    "twine~=7.0.0"
 ]
