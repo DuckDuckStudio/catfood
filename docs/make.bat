@@ -5,7 +5,7 @@ pushd %~dp0
 REM Sphinx 文档的命令文件
 
 if "%SPHINXBUILD%" == "" (
-	set SPHINXBUILD=sphinx-build
+	set SPHINXBUILD=uv run sphinx-build
 )
 set SOURCEDIR=source
 set BUILDDIR=build

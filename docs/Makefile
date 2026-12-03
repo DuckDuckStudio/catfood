@@ -4,7 +4,7 @@
 # 你可以从命令行设置这些变量，也可以
 # 从环境变量中设置前两个变量。
 SPHINXOPTS    ?=
-SPHINXBUILD   ?= sphinx-build
+SPHINXBUILD   ?= uv run sphinx-build
 SOURCEDIR     = source
 BUILDDIR      = build
 
