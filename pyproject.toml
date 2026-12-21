@@ -43,7 +43,7 @@ Repository = "https://github.com/DuckDuckStudio/catfood"
 Issues = "https://github.com/DuckDuckStudio/catfood/issues"
 
 [build-system]
-requires = ["uv_build>=0.13.0,<0.14.0"]
+requires = ["uv_build>=0.13.0,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
