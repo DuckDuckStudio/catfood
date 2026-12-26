@@ -69,11 +69,10 @@ disable = [
 ]
 
 [dependency-groups]
+# 更低的版本会有 CVE，sphinx 组要求 Python 版本 >= 3.13
 sphinx = [
-    "myst-parser==5.1.0; python_version >= '3.11'",
-    "myst-parser<=5.1.0; python_version < '3.11'",
-    "sphinx==9.1.0; python_version >= '3.12'",
-    "sphinx<=9.1.0; python_version < '3.12'",
+    "myst-parser==5.2.1; python_version >= '3.13'",
+    "sphinx==9.2.0; python_version >= '3.13'"
 ]
 lint = [
     "ruff~=0.17.7",
