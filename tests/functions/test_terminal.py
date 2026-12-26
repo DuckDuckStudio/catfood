@@ -1,12 +1,91 @@
 # pylint: disable=unused-argument / W0613, missing-class-docstring / C0115, too-few-public-methods / R0903
 
 import sys
+from os import PathLike
+from pathlib import Path
 from typing import Literal, NoReturn
+from unittest.mock import Mock
 
 import pytest
 
 from catfood.functions import terminal
 from catfood.functions.print import MSHead
+
+
+class TestRunCommand:
+    """
+    对 `catfood.functions.terminal` 模块中的 `runCommand` 函数的测试。
+    """
+
+    @pytest.mark.parametrize("cwd", ["", b""])
+    def test_runCommand_empty_cwd_raises_value_error(
+        self, monkeypatch: pytest.MonkeyPatch, cwd: Literal["", b""]
+    ) -> None:
+        """
+        `runCommand` 函数应在运行目录为空字符串时抛出 ValueError。
+        """
+
+        command = ["fcm", "get"]
+        fake_run = Mock()
+        monkeypatch.setattr(terminal.subprocess, "run", fake_run)
+
+        with pytest.raises(ValueError, match="不能为空字符串"):
+            terminal.runCommand(command, cwd=cwd)
+
+        fake_run.assert_not_called()
+
+    def test_runCommand_passes_cwd(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """
+        `runCommand` 函数应将指定的运行目录传递给 `subprocess.run`。
+        """
+
+        command = ["fcm", "get"]
+        fake_run = Mock(
+            return_value=terminal.subprocess.CompletedProcess(
+                args=command, returncode=0, stdout="", stderr=""
+            )
+        )
+
+        monkeypatch.setattr(terminal.subprocess, "run", fake_run)
+        ret = terminal.runCommand(command, cwd=tmp_path)
+
+        assert ret == 0
+        fake_run.assert_called_once_with(
+            command, capture_output=True, text=True, check=False, cwd=tmp_path
+        )
+
+    @pytest.mark.parametrize(
+        "cwd_name, create_file, error_message",
+        [
+            ("missing", False, "不存在"),
+            ("not_a_directory", True, "不是目录"),
+        ],
+    )
+    def test_runCommand_invalid_cwd_raises_value_error(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        cwd_name: str,
+        create_file: bool,
+        error_message: str,
+    ) -> None:
+        """
+        `runCommand` 函数应在运行路径无效时抛出 ValueError。
+        """
+
+        cwd = tmp_path / cwd_name
+        if create_file:
+            cwd.touch()
+
+        fake_run = Mock()
+        monkeypatch.setattr(terminal.subprocess, "run", fake_run)
+
+        with pytest.raises(ValueError, match=error_message):
+            terminal.runCommand(["fcm", "get"], cwd=cwd)
+
+        fake_run.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -17,13 +96,13 @@ from catfood.functions.print import MSHead
     ]
 )
 def test_runCommand_success(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], arg: list[str] | str):
-    def dummy_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False]):
+    def fake_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False], cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None):
         class Result:
             returncode = 0
             stdout: str = "你所热爱的，就是你的生活。"
             stderr: str = ""
         return Result()
-    monkeypatch.setattr(terminal.subprocess, "run", dummy_run)
+    monkeypatch.setattr(terminal.subprocess, "run", fake_run)
     ret: int = terminal.runCommand(arg)
     out: str = capsys.readouterr().out
     assert ret == 0
@@ -33,7 +112,7 @@ def test_runCommand_success(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Capt
 def test_runCommand_string_quoted_argument(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
     """带空格的参数应作为单个参数传递给 subprocess.run。"""
 
-    def dummy_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False]):
+    def fake_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False], cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None):
         assert cmd == ["fcm", "add", "你好 世界"]
 
         class Result:
@@ -42,7 +121,7 @@ def test_runCommand_string_quoted_argument(monkeypatch: pytest.MonkeyPatch, caps
             stderr: str = ""
         return Result()
 
-    monkeypatch.setattr(terminal.subprocess, "run", dummy_run)
+    monkeypatch.setattr(terminal.subprocess, "run", fake_run)
     ret = terminal.runCommand('fcm add "你好 世界"')
     assert ret == 0
 
@@ -54,13 +133,13 @@ def test_runCommand_string_quoted_argument(monkeypatch: pytest.MonkeyPatch, caps
     ]
 )
 def test_runCommand_failure_no_retry(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], arg: list[str] | str):
-    def dummy_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False]):
+    def fake_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False], cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None):
         class Result:
             returncode = 1
             stdout = ""
             stderr = "error"
         return Result()
-    monkeypatch.setattr(terminal.subprocess, "run", dummy_run)
+    monkeypatch.setattr(terminal.subprocess, "run", fake_run)
     ret = terminal.runCommand(arg, retry=-1)
     out = capsys.readouterr().out
     assert ret == 1
@@ -79,13 +158,13 @@ def test_runCommand_failure_no_out(monkeypatch: pytest.MonkeyPatch, capsys: pyte
     https://github.com/DuckDuckStudio/catfood/issues/43
     """
 
-    def dummy_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False]):
+    def fake_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False], cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None):
         class Result:
             returncode = 1
             stdout = None
             stderr = None
         return Result()
-    monkeypatch.setattr(terminal.subprocess, "run", dummy_run)
+    monkeypatch.setattr(terminal.subprocess, "run", fake_run)
     ret = terminal.runCommand(arg, retry=-1)
     out = capsys.readouterr().out
     assert ret == 1
@@ -100,13 +179,13 @@ def test_runCommand_failure_no_out(monkeypatch: pytest.MonkeyPatch, capsys: pyte
     ]
 )
 def test_runCommand_failure_git_non_network(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], arg: list[str] | str):
-    def dummy_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False]):
+    def fake_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False], cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None):
         class Result:
             returncode = 128
             stdout: str = ""
             stderr: str = "fatal: not a git repository"
         return Result()
-    monkeypatch.setattr(terminal.subprocess, "run", dummy_run)
+    monkeypatch.setattr(terminal.subprocess, "run", fake_run)
     ret: int = terminal.runCommand(arg, retry=30)
     out: str = capsys.readouterr().out
     assert ret == 128
@@ -135,7 +214,7 @@ def test_runCommand_failure_git_non_network(monkeypatch: pytest.MonkeyPatch, cap
 )
 def test_runCommand_failure_retry(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], arg: list[str] | str, retry: int):
     call_count: int = 0
-    def dummy_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False]):
+    def fake_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False], cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None):
         nonlocal call_count
         call_count += 1
         class Result:
@@ -143,7 +222,7 @@ def test_runCommand_failure_retry(monkeypatch: pytest.MonkeyPatch, capsys: pytes
             stdout: str = ""
             stderr: str = "unable to access" if call_count < 2 else ""
         return Result()
-    monkeypatch.setattr(terminal.subprocess, "run", dummy_run)
+    monkeypatch.setattr(terminal.subprocess, "run", fake_run)
     monkeypatch.setattr(terminal.time, "sleep", lambda x: None) # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
     ret: int = terminal.runCommand(arg, retry=retry)
     out: str = capsys.readouterr().out
@@ -159,9 +238,9 @@ def test_runCommand_failure_retry(monkeypatch: pytest.MonkeyPatch, capsys: pytes
     ]
 )
 def test_runCommand_FileNotFound(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], arg: list[str] | str):
-    def dummy_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False]) -> NoReturn:
+    def fake_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False], cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None) -> NoReturn:
         raise FileNotFoundError()
-    monkeypatch.setattr(terminal.subprocess, "run", dummy_run)
+    monkeypatch.setattr(terminal.subprocess, "run", fake_run)
     ret: int = terminal.runCommand(arg)
     out: str = capsys.readouterr().out
     assert ret == 1
@@ -176,9 +255,9 @@ def test_runCommand_FileNotFound(monkeypatch: pytest.MonkeyPatch, capsys: pytest
     ]
 )
 def test_runCommand_keyboard_interrupt(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], arg: list[str] | str):
-    def dummy_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False]) -> NoReturn:
+    def fake_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False], cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None) -> NoReturn:
         raise KeyboardInterrupt()
-    monkeypatch.setattr(terminal.subprocess, "run", dummy_run)
+    monkeypatch.setattr(terminal.subprocess, "run", fake_run)
     with pytest.raises(KeyboardInterrupt):
         terminal.runCommand(arg)
     out: str = capsys.readouterr().out
@@ -188,7 +267,7 @@ def test_runCommand_keyboard_interrupt(monkeypatch: pytest.MonkeyPatch, capsys: 
 def test_runCommand_max_retry_0(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
     """不重试"""
     call_count: int = 0
-    def dummy_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False]):
+    def fake_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False], cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None):
         nonlocal call_count
         call_count += 1
         class Result:
@@ -196,7 +275,7 @@ def test_runCommand_max_retry_0(monkeypatch: pytest.MonkeyPatch, capsys: pytest.
             stdout = ""
             stderr = "error"
         return Result()
-    monkeypatch.setattr(terminal.subprocess, "run", dummy_run)
+    monkeypatch.setattr(terminal.subprocess, "run", fake_run)
     ret = terminal.runCommand("fcm get", retry=0, max_retry=0)
     out = capsys.readouterr().out
     assert ret == 1
@@ -209,7 +288,7 @@ def test_runCommand_max_retry_0(monkeypatch: pytest.MonkeyPatch, capsys: pytest.
 def test_runCommand_max_retry_1(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
     """重试一次"""
     call_count: int = 0
-    def dummy_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False]):
+    def fake_run(cmd: list[str], capture_output: Literal[True], text: Literal[True], check: Literal[False], cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None):
         nonlocal call_count
         call_count += 1
         class Result:
@@ -217,7 +296,7 @@ def test_runCommand_max_retry_1(monkeypatch: pytest.MonkeyPatch, capsys: pytest.
             stdout: str = ""
             stderr: str = "unable to access"
         return Result()
-    monkeypatch.setattr(terminal.subprocess, "run", dummy_run)
+    monkeypatch.setattr(terminal.subprocess, "run", fake_run)
     ret = terminal.runCommand("fcm get", retry=0, max_retry=1)
     out = capsys.readouterr().out
     assert ret == 1
