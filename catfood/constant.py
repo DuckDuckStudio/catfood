@@ -4,7 +4,7 @@
 
 from typing import Final
 
-VERSION: Final = "3.0.0"
+VERSION: Final = "3.1.0"
 """
 catfood 的版本。
 """
