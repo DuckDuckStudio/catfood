@@ -5,6 +5,8 @@ import shlex
 import subprocess
 import sys
 import time
+from os import PathLike, fsdecode
+from pathlib import Path
 
 from colorama import Fore
 
@@ -12,23 +14,43 @@ from ..exceptions.operation import OperationNotSupported
 from ..functions.print import MSHead
 
 
-def runCommand(command: list[str] | str, retry: int = -1, max_retry: int = -1) -> int:
+def runCommand(
+    command: list[str] | str,
+    retry: int = -1,
+    max_retry: int = -1,
+    cwd: str | bytes | PathLike[str] | PathLike[bytes] | None = None,
+) -> int:
     """
     运行指定命令，并允许设置自动重试。
 
     拒绝重试 git 因非网络错误导致的失败。
 
     Args:
-        command: 需要运行的命令
-        retry: 重试前的等待时间。-1 表示不重试；0 表示立即重试
+        command: 需要运行的命令。
+        retry: 重试前的等待时间。-1 表示不重试；0 表示立即重试。
         max_retry:
-            最大重试次数。-1 表示不限重试次数；0 表示不重试（等同于 `retry=-1`）
+            最大重试次数。-1 表示不限重试次数；0 表示不重试（等同于 `retry=-1`）。
 
             注意这是重试次数不是运行次数，运行次数要 +1。
+        cwd: 命令的运行目录。
 
     Returns:
-        退出代码
+        int: 退出代码。
+
+    Raises:
+        ValueError: 传入的 cwd 无效（空字符串、不存在或不是目录）。
     """
+
+    if cwd is not None:
+        cwd = fsdecode(cwd)
+        if not cwd:
+            raise ValueError("指定的运行目录不能为空字符串")
+
+        cwd = Path(cwd).resolve()
+        if not cwd.exists():
+            raise ValueError(f"指定的运行目录 {cwd} 不存在")
+        if not cwd.is_dir():
+            raise ValueError(f"指定的运行目录 {cwd} 不是目录")
 
     if isinstance(command, str):
         command = shlex.split(command)
@@ -38,7 +60,7 @@ def runCommand(command: list[str] | str, retry: int = -1, max_retry: int = -1) -
     while True:
         try:
             result = subprocess.run(
-                command, capture_output=True, text=True, check=False
+                command, capture_output=True, text=True, check=False, cwd=cwd
             )
             # 这两个输出可能为 None，见 #42 / #43
             if result.stdout:
@@ -69,7 +91,9 @@ def runCommand(command: list[str] | str, retry: int = -1, max_retry: int = -1) -
                     )
                 )
             ):
-                print(f"{MSHead.Warning} 这看起来像是 Git 遇到了网络之外的问题，拒绝重试")
+                print(
+                    f"{MSHead.Warning} 这看起来像是 Git 遇到了网络之外的问题，拒绝重试"
+                )
                 return result.returncode
 
             if max_retry == retry_count:
@@ -89,11 +113,11 @@ def runCommand(command: list[str] | str, retry: int = -1, max_retry: int = -1) -
         except FileNotFoundError:
             print(f"{MSHead.Error} 未找到 {command[0]}")
             return 1
-        except KeyboardInterrupt as e:
+        except KeyboardInterrupt:
             print(
                 f"{MSHead.Error} 终止运行命令 {Fore.BLUE}{' '.join(command)}{Fore.RESET}，因为收到了 Ctrl + C (KeyboardInterrupt)"
             )
-            raise KeyboardInterrupt from e
+            raise
 
 
 def calculateCharactersDisplayed(content: str) -> int:
