@@ -31,7 +31,13 @@ def IssueNumber(content: str | int | None) -> str | None:
                 return None
 
             parsed_url = urlparse(content)
-            if not (parsed_url.hostname and parsed_url.hostname.endswith("github.com")):
+            if not (
+                parsed_url.hostname
+                and (
+                    (parsed_url.hostname == "github.com")
+                    or parsed_url.hostname.endswith(".github.com")
+                )
+            ):
                 return None
 
             for seg in reversed(parsed_url.path.split('/')):

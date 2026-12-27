@@ -17,6 +17,7 @@ from catfood.functions.format.github import IssueNumber, ResolvesIssue
         ("https://github.com/owner/repo/issues/", None),
         ("https://github.com/owner/repo/issues/₁", None),
         ("https://example.com/owner/repo/issues/123", None),
+        ("https://example-github.com/owner/repo/issues/123", None),
         # 有效输入
         (123, "123"),
         ("123", "123"),
