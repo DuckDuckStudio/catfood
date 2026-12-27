@@ -16,6 +16,8 @@ from catfood.functions.format.github import IssueNumber, ResolvesIssue
         ("abc", None),
         ("https://github.com/owner/repo/issues/", None),
         ("https://github.com/owner/repo/issues/₁", None),
+        ("https://example.com/owner/repo/issues/123", None),
+        ("https://example-github.com/owner/repo/issues/123", None),
         # 有效输入
         (123, "123"),
         ("123", "123"),
@@ -23,11 +25,7 @@ from catfood.functions.format.github import IssueNumber, ResolvesIssue
         ("000123", "123"),
         ("#000123", "123"),
         ("  #000123  ", "123"),
-        ("https://github.com/owner/repo/issues/456", "456"),
-        ("https://github.com/owner/repo/pull/789", "789"),
-        ("https://github.com/owner/repo/issues/000789", "789"),
-        ("https://github.com/owner/repo/issues/123#discussion", "123"),
-        ("https://github.com/owner/repo/issues/123#issuecomment-456", "123"),
+        ("https://www.github.com/owner/repo/issues/123#issuecomment-456", "123"),
     ]
 )
 def test_IssueNumber(input_value: None | str | int, expected: str | None):

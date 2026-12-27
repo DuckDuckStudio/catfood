@@ -30,7 +30,17 @@ def IssueNumber(content: str | int | None) -> str | None:
             except ImportError:
                 return None
 
-            for seg in reversed(urlparse(content).path.split('/')):
+            parsed_url = urlparse(content)
+            if not (
+                parsed_url.hostname
+                and (
+                    (parsed_url.hostname == "github.com")
+                    or parsed_url.hostname.endswith(".github.com")
+                )
+            ):
+                return None
+
+            for seg in reversed(parsed_url.path.split('/')):
                 try:
                     if (seg_num := int(seg)) > 0:
                         return str(seg_num)
